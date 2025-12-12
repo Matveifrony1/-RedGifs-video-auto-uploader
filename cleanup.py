@@ -1,4 +1,4 @@
-"""Скрипт для удаления успешно загруженных видео"""
+"""Script to delete successfully uploaded videos"""
 
 import os
 from pathlib import Path
@@ -7,10 +7,10 @@ from datetime import datetime
 
 def find_latest_results_file() -> Path | None:
     """
-    Найти последний файл с результатами
+    Find the latest results file
 
     Returns:
-        Path к последнему файлу результатов или None
+        Path to the latest results file or None
     """
     current_dir = Path.cwd()
     results_files = list(current_dir.glob("results_*.txt"))
@@ -25,13 +25,13 @@ def find_latest_results_file() -> Path | None:
 
 def parse_results_file(filepath: Path) -> dict:
     """
-    Парсинг файла результатов
+    Parse results file
 
     Args:
-        filepath: Путь к файлу результатов
+        filepath: Path to results file
 
     Returns:
-        Словарь с успешными, провальными и пропущенными файлами
+        Dictionary with successful, failed and skipped files
     """
     results = {
         "success": [],
@@ -66,14 +66,14 @@ def parse_results_file(filepath: Path) -> dict:
 
 def delete_successful_videos(success_list: list, videos_dir: Path) -> dict:
     """
-    Удаление успешно загруженных видео
+    Delete successfully uploaded videos
 
     Args:
-        success_list: Список успешных загрузок
-        videos_dir: Папка с видео
+        success_list: List of successful uploads
+        videos_dir: Videos folder
 
     Returns:
-        Статистика удаления
+        Deletion statistics
     """
     stats = {
         "deleted": [],
@@ -89,37 +89,37 @@ def delete_successful_videos(success_list: list, videos_dir: Path) -> dict:
             if filepath.exists():
                 filepath.unlink()
                 stats["deleted"].append(filename)
-                print(f"✓ Удалено: {filename}")
+                print(f"✓ Deleted: {filename}")
             else:
                 stats["not_found"].append(filename)
-                print(f"⚠ Не найдено: {filename}")
+                print(f"⚠ Not found: {filename}")
         except Exception as e:
             stats["errors"].append({"filename": filename, "error": str(e)})
-            print(f"✗ Ошибка при удалении {filename}: {e}")
+            print(f"✗ Error deleting {filename}: {e}")
 
     return stats
 
 
 def main():
-    """Главная функция"""
+    """Main function"""
     print("\n" + "=" * 60)
-    print("Cleanup - Удаление успешно загруженных видео")
+    print("Cleanup - Delete successfully uploaded videos")
     print("=" * 60)
 
-    # Поиск последнего файла результатов
+    # Find latest results file
     results_file = find_latest_results_file()
 
     if not results_file:
-        print("✗ Файлы с результатами не найдены!")
-        print("Запусти main.py хотя бы один раз для создания файла результатов.")
-        input("\nEnter для выхода...")
+        print("✗ No results files found!")
+        print("Run main.py at least once to create a results file.")
+        input("\nPress Enter to exit...")
         return
 
-    print(f"\nНайден файл: {results_file.name}")
+    print(f"\nFound file: {results_file.name}")
     file_time = datetime.fromtimestamp(results_file.stat().st_mtime)
-    print(f"Создан: {file_time.strftime('%Y-%m-%d %H:%M:%S')}")
+    print(f"Created: {file_time.strftime('%Y-%m-%d %H:%M:%S')}")
 
-    # Парсинг результатов
+    # Parse results
     results = parse_results_file(results_file)
 
     total_success = len(results["success"])
@@ -127,74 +127,74 @@ def main():
     total_skipped = len(results["skipped"])
 
     print("\n" + "=" * 60)
-    print("Статистика из файла результатов:")
+    print("Statistics from results file:")
     print("=" * 60)
-    print(f"✓ Успешно загружено: {total_success}")
-    print(f"✗ Ошибки загрузки:    {total_failed}")
-    print(f"⊘ Пропущено:         {total_skipped}")
+    print(f"✓ Successfully uploaded: {total_success}")
+    print(f"✗ Upload errors:         {total_failed}")
+    print(f"⊘ Skipped:               {total_skipped}")
     print("=" * 60)
 
     if total_success == 0:
-        print("\n✓ Нет успешно загруженных видео для удаления.")
-        input("\nEnter для выхода...")
+        print("\n✓ No successfully uploaded videos to delete.")
+        input("\nPress Enter to exit...")
         return
 
-    # Подтверждение удаления
-    print(f"\n⚠ Будет удалено {total_success} файлов из папки 'videos/'")
-    confirm = input("Продолжить? (y/N): ").strip().lower()
+    # Confirm deletion
+    print(f"\n⚠ {total_success} files will be deleted from 'videos/' folder")
+    confirm = input("Continue? (y/N): ").strip().lower()
 
     if confirm != 'y':
-        print("Отменено пользователем.")
-        input("\nEnter для выхода...")
+        print("Cancelled by user.")
+        input("\nPress Enter to exit...")
         return
 
-    # Удаление файлов
+    # Delete files
     videos_dir = Path.cwd() / "videos"
     if not videos_dir.exists():
-        print(f"\n✗ Папка 'videos' не найдена!")
-        input("\nEnter для выхода...")
+        print(f"\n✗ 'videos' folder not found!")
+        input("\nPress Enter to exit...")
         return
 
     print("\n" + "=" * 60)
-    print("Удаление файлов:")
+    print("Deleting files:")
     print("=" * 60)
 
     stats = delete_successful_videos(results["success"], videos_dir)
 
-    # Итоговая статистика
+    # Final statistics
     print("\n" + "=" * 60)
-    print("Итоги удаления:")
+    print("Deletion summary:")
     print("=" * 60)
-    print(f"✓ Удалено:    {len(stats['deleted'])}")
-    print(f"⚠ Не найдено: {len(stats['not_found'])}")
-    print(f"✗ Ошибки:     {len(stats['errors'])}")
+    print(f"✓ Deleted:    {len(stats['deleted'])}")
+    print(f"⚠ Not found:  {len(stats['not_found'])}")
+    print(f"✗ Errors:     {len(stats['errors'])}")
     print("=" * 60)
 
-    # Детали
+    # Details
     if stats["deleted"]:
-        print("\nУдалённые файлы:")
+        print("\nDeleted files:")
         for filename in stats["deleted"]:
             print(f"  - {filename}")
 
     if stats["not_found"]:
-        print("\nНе найденные файлы:")
+        print("\nNot found files:")
         for filename in stats["not_found"]:
             print(f"  - {filename}")
 
     if stats["errors"]:
-        print("\nОшибки:")
+        print("\nErrors:")
         for item in stats["errors"]:
             print(f"  - {item['filename']}: {item['error']}")
 
     print("\n" + "=" * 60)
-    input("\nEnter для выхода...")
+    input("\nPress Enter to exit...")
 
 
 if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        print("\n\nПрервано пользователем")
+        print("\n\nInterrupted by user")
     except Exception as e:
-        print(f"\n✗ Критическая ошибка: {e}")
-        input("\nEnter для выхода...")
+        print(f"\n✗ Critical error: {e}")
+        input("\nPress Enter to exit...")

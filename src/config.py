@@ -75,6 +75,12 @@ class Config:
         return None
 
     @property
+    def keep_audio(self) -> bool:
+        """Сохранять ли аудио в видео"""
+        value = os.environ.get("KEEP_AUDIO", "false").strip().lower()
+        return value in ("true", "1", "yes")
+
+    @property
     def api_base(self) -> str:
         """Базовый URL API"""
         return "https://api.redgifs.com"

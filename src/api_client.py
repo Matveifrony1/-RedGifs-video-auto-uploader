@@ -18,7 +18,7 @@ class RedGifsAPIClient:
     def __init__(self, config: Config):
         self.config = config
         self.timeout_short = aiohttp.ClientTimeout(total=10)
-        self.timeout_long = aiohttp.ClientTimeout(total=60)
+        self.timeout_long = aiohttp.ClientTimeout(total=600)  # 10 минут для больших файлов
 
     async def _request(
         self,
@@ -91,7 +91,7 @@ class RedGifsAPIClient:
                         try:
                             return json.loads(text)
                         except json.JSONDecodeError as e:
-                            logger.error(f"Ошибка парсинга JSON: {e}")
+                            logger.error(f"JSON parsing error: {e}")
                             return {}
                     return {}
 
@@ -100,7 +100,7 @@ class RedGifsAPIClient:
                     logger.debug(f"Retry {attempt + 1}/{retries}: {str(e)[:100]}")
                     await asyncio.sleep(3)
                 else:
-                    logger.error(f"Запрос не удался после {retries} попыток: {e}")
+                    logger.error(f"Request failed after {retries} attempts: {e}")
                     raise
 
     async def api_post(
@@ -173,7 +173,7 @@ class RedGifsAPIClient:
         url: str,
         data: bytes,
         content_type: str,
-        retries: int = 3
+        retries: int = 10
     ) -> None:
         """
         PUT запрос на S3 для загрузки файла
@@ -185,6 +185,9 @@ class RedGifsAPIClient:
             content_type: MIME тип
             retries: Количество попыток
         """
+        # Экспоненциальная задержка: 30с, 60с, 120с, 240с, 240с...
+        delay_schedule = [30, 60, 120, 240]
+
         for attempt in range(retries):
             try:
                 async with session.put(
@@ -198,8 +201,15 @@ class RedGifsAPIClient:
                     return
             except (aiohttp.ClientError, asyncio.TimeoutError) as e:
                 if attempt < retries - 1:
+                    # Вычисляем задержку
+                    if attempt < len(delay_schedule):
+                        delay = delay_schedule[attempt]
+                    else:
+                        delay = delay_schedule[-1]  # 240 секунд для всех последующих
+
                     logger.warning(f"S3 PUT retry {attempt + 1}/{retries}: {e}")
-                    await asyncio.sleep(5)
+                    logger.info(f"Retry in {delay} sec...")
+                    await asyncio.sleep(delay)
                 else:
-                    logger.error(f"S3 загрузка не удалась после {retries} попыток: {e}")
+                    logger.error(f"S3 upload failed after {retries} attempts: {e}")
                     raise

@@ -46,7 +46,7 @@ def calculate_md5(filepath: str) -> str:
                 md5_hash.update(chunk)
         return md5_hash.hexdigest()
     except (OSError, IOError) as e:
-        logger.error(f"Ошибка при чтении файла {filepath}: {e}")
+        logger.error(f"Error reading file {filepath}: {e}")
         raise
 
 
@@ -100,15 +100,15 @@ def get_video_duration(filepath: str) -> float:
         )
         return float(result.stdout.strip())
     except FileNotFoundError:
-        logger.error("ffprobe не найден в системе!")
-        logger.error("Установи FFmpeg:")
+        logger.error("ffprobe not found in system!")
+        logger.error("Install FFmpeg:")
         logger.error("  1. winget install FFmpeg")
-        logger.error("  2. Или скачай с https://ffmpeg.org/download.html")
+        logger.error("  2. Or download from https://ffmpeg.org/download.html")
         raise RuntimeError(
-            "ffprobe не установлен. Установи FFmpeg для получения длительности видео."
+            "ffprobe is not installed. Install FFmpeg to get video duration."
         )
     except (subprocess.TimeoutExpired, ValueError, OSError) as e:
-        logger.error(f"Ошибка при запуске ffprobe: {e}")
+        logger.error(f"Error running ffprobe: {e}")
         raise
 
 
@@ -126,9 +126,9 @@ def format_time(seconds: int) -> str:
     minutes = int((seconds % 3600) // 60)
 
     if hours > 0:
-        return f"{hours} ч {minutes} мин"
+        return f"{hours}h {minutes}m"
     else:
-        return f"{minutes} мин"
+        return f"{minutes}m"
 
 
 def find_video_files(directory: Path) -> list[Path]:

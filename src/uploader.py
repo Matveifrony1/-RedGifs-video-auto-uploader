@@ -52,11 +52,11 @@ class VideoUploader:
         filename = Path(filepath).name
 
         try:
-            logger.info(f"[Поток {index}/{total}] {filename}")
+            logger.info(f"[Thread {index}/{total}] {filename}")
 
             # Шаг 1: Инициализация загрузки
             md5 = calculate_md5(filepath)
-            logger.info(f"[Поток {index}] [1/5] MD5: {md5}")
+            logger.info(f"[Thread {index}] [1/5] MD5: {md5}")
 
             init_data = {"md5": md5, "type": "gif", "timeline": True}
             upload_info = await self.api_client.api_post(session, "/v2/upload", init_data)
@@ -66,16 +66,16 @@ class VideoUploader:
                 return self._handle_rate_limit(upload_info, filename, index)
 
             if "id" not in upload_info:
-                logger.error(f"[Поток {index}] Неверный ответ от API: {upload_info}")
-                return filename, "✗ Неверный ответ API"
+                logger.error(f"[Thread {index}] Invalid API response: {upload_info}")
+                return filename, "✗ Invalid API response"
 
             upload_id = upload_info["id"]
             status = upload_info.get("status")
-            logger.info(f"[Поток {index}] [1/5] Upload ID: {upload_id} (статус: {status})")
+            logger.info(f"[Thread {index}] [1/5] Upload ID: {upload_id} (status: {status})")
 
             # Шаг 2: Загрузка на S3
             if status == "ready":
-                logger.info(f"[Поток {index}] [2/5] Дубликат - пропуск загрузки")
+                logger.info(f"[Thread {index}] [2/5] Duplicate - skipping upload")
             else:
                 await self._upload_to_s3(session, filepath, upload_info, index)
                 await self._wait_for_processing(session, init_data, index)
@@ -83,7 +83,7 @@ class VideoUploader:
             # Шаг 3: Submit
             gif_id = await self._submit_video(session, filepath, upload_id, index)
             if gif_id is None:
-                return filename, "✗ Ошибка при submit"
+                return filename, "✗ Submit error"
 
             # Шаг 4: Ожидание encoding
             await self._wait_for_encoding(session, gif_id, index)
@@ -92,12 +92,12 @@ class VideoUploader:
             await self._publish_video(session, gif_id, index)
 
             url = f"https://www.redgifs.com/watch/{gif_id}"
-            logger.info(f"[Поток {index}] [5/5] ✓ {url}")
+            logger.info(f"[Thread {index}] [5/5] ✓ {url}")
 
             return filename, f"✓ {url}"
 
         except Exception as e:
-            logger.error(f"[Поток {index}] Ошибка: {type(e).__name__}: {str(e)}")
+            logger.error(f"[Thread {index}] Error: {type(e).__name__}: {str(e)}")
             return filename, f"✗ {type(e).__name__}: {str(e)[:40]}"
 
     def _handle_rate_limit(
@@ -114,12 +114,12 @@ class VideoUploader:
         self.rate_limit.reached = True
         self.rate_limit.delay = delay
 
-        logger.error(f"[Поток {index}] ЛИМИТ ДОСТИГНУТ! {error_msg}")
+        logger.error(f"[Thread {index}] LIMIT REACHED! {error_msg}")
         if delay > 0:
             time_str = format_time(delay)
-            logger.error(f"[Поток {index}] Можно загрузить больше через: {time_str}")
+            logger.error(f"[Thread {index}] Can upload more in: {time_str}")
 
-        return filename, f"✗ ЛИМИТ (через {format_time(delay) if delay > 0 else '?'})"
+        return filename, f"✗ LIMIT (in {format_time(delay) if delay > 0 else '?'})"
 
     async def _upload_to_s3(
         self,
@@ -131,17 +131,17 @@ class VideoUploader:
         """Загрузка файла на S3"""
         upload_url = upload_info.get("url")
         if not upload_url:
-            raise ValueError("Нет URL для загрузки")
+            raise ValueError("No upload URL provided")
 
         with open(filepath, "rb") as f:
             file_data = f.read()
 
         file_size = len(file_data) / (1024 * 1024)
         mime_type = get_mime_type(filepath)
-        logger.info(f"[Поток {index}] [2/5] Загрузка на S3 ({file_size:.1f} MB)")
+        logger.info(f"[Thread {index}] [2/5] Uploading to S3 ({file_size:.1f} MB)")
 
         await self.api_client.s3_put(session, upload_url, file_data, mime_type)
-        logger.info(f"[Поток {index}] [2/5] ✓ S3 загружено")
+        logger.info(f"[Thread {index}] [2/5] ✓ S3 uploaded")
 
     async def _wait_for_processing(
         self,
@@ -150,12 +150,12 @@ class VideoUploader:
         index: int
     ) -> None:
         """Ожидание готовности после загрузки на S3"""
-        logger.info(f"[Поток {index}] [2/5] Ожидание обработки...")
+        logger.info(f"[Thread {index}] [2/5] Waiting for processing...")
         for attempt in range(15):
             await asyncio.sleep(2)
             hb_data = await self.api_client.api_post(session, "/v2/upload", init_data)
             if hb_data.get("status") == "ready":
-                logger.info(f"[Поток {index}] [2/5] ✓ Готово")
+                logger.info(f"[Thread {index}] [2/5] ✓ Ready")
                 break
 
     async def _submit_video(
@@ -171,14 +171,14 @@ class VideoUploader:
             "ticket": upload_id,
             "tags": [],
             "private": False,
-            "keepAudio": False,
+            "keepAudio": self.config.keep_audio,
             "description": None,
             "niches": [],
             "sexuality": "straight",
             "cut": {"start": 0, "duration": duration}
         }
 
-        logger.info(f"[Поток {index}] [3/5] Финализация...")
+        logger.info(f"[Thread {index}] [3/5] Finalizing...")
         submit_result = await self.api_client.api_post(session, "/v2/gifs/submit", submit_payload)
 
         # Проверка на rate limit
@@ -187,11 +187,11 @@ class VideoUploader:
             return None
 
         if "id" not in submit_result:
-            logger.error(f"[Поток {index}] Неверный ответ submit: {submit_result}")
+            logger.error(f"[Thread {index}] Invalid submit response: {submit_result}")
             return None
 
         gif_id = submit_result["id"]
-        logger.info(f"[Поток {index}] [3/5] ✓ GIF ID: {gif_id}")
+        logger.info(f"[Thread {index}] [3/5] ✓ GIF ID: {gif_id}")
         return gif_id
 
     async def _wait_for_encoding(
@@ -201,17 +201,17 @@ class VideoUploader:
         index: int
     ) -> None:
         """Ожидание encoding"""
-        logger.info(f"[Поток {index}] [4/5] Пауза 30 сек...")
+        logger.info(f"[Thread {index}] [4/5] Pause 30 sec...")
         await asyncio.sleep(30)
 
         try:
             enc_data = await self.api_client.api_get(session, f"/v1/gifs/fetch/status/{gif_id}")
             enc_status = enc_data.get("status", "unknown")
-            logger.info(f"[Поток {index}] [4/5] Статус: {enc_status}")
+            logger.info(f"[Thread {index}] [4/5] Status: {enc_status}")
         except Exception as e:
-            logger.warning(f"[Поток {index}] [4/5] Не удалось проверить статус: {e}")
+            logger.warning(f"[Thread {index}] [4/5] Failed to check status: {e}")
 
-        logger.info(f"[Поток {index}] [4/5] Пауза 30 сек...")
+        logger.info(f"[Thread {index}] [4/5] Pause 30 sec...")
         await asyncio.sleep(30)
 
     async def _publish_video(
@@ -221,7 +221,7 @@ class VideoUploader:
         index: int
     ) -> None:
         """Публикация видео с тегами"""
-        logger.info(f"[Поток {index}] [5/5] Публикация...")
+        logger.info(f"[Thread {index}] [5/5] Publishing...")
         metadata = {
             "tags": self.config.tags,
             "niches": [],

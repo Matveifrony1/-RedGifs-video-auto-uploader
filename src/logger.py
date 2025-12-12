@@ -41,15 +41,15 @@ def colorize_thread_id(message: str) -> str:
     Раскрашивает номер потока в сообщении
 
     Args:
-        message: Сообщение с [Поток X] или [Поток X/Y]
+        message: Сообщение с [Thread X] или [Thread X/Y]
 
     Returns:
         Сообщение с ANSI цветами
     """
     import re
 
-    # Ищем паттерн [Поток X] или [Поток X/Y]
-    pattern = r'\[Поток (\d+)(?:/\d+)?\]'
+    # Search for pattern [Thread X] or [Thread X/Y]
+    pattern = r'\[Thread (\d+)(?:/\d+)?\]'
     match = re.search(pattern, message)
 
     if match:
@@ -78,7 +78,7 @@ def colorize_thread_id(message: str) -> str:
         color_code = color_codes.get(color, '\033[97m')
         reset_code = '\033[0m'
 
-        # Заменяем [Поток X] на цветную версию
+        # Replace [Thread X] with colored version
         colored_thread = f"{color_code}{match.group(0)}{reset_code}"
         message = message.replace(match.group(0), colored_thread)
 

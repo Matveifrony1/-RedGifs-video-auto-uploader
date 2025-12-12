@@ -56,7 +56,7 @@ class ResultsSaver:
                 lines.append(f"SUCCESS|{filename}|{url}")
 
             # Пропущено из-за лимита
-            elif "ПРОПУЩЕНО" in status:
+            elif "SKIPPED" in status:
                 error = status.replace("✗ ", "").strip()
                 lines.append(f"SKIPPED|{filename}|{error}")
 
